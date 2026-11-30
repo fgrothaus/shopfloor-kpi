@@ -9,5 +9,44 @@ services:
       - mosquitto_data:/mosquitto/data
     restart: unless-stopped
 
+  mockserver:
+    build: ../mock
+    container_name: OPCUA-Mockserver
+    environment:
+      PYTHONUNBUFFERED: 1
+    ports:
+      - "4840:4840"
+      - "4841:4841"
+    restart: unless-stopped
+    develop:
+      watch:
+        - action: sync+restart          # geänderte Dateien in den Container kopieren, dann neu starten
+          path: ../mock
+          target: /app
+          ignore:
+            - .venv/
+        - action: rebuild               # neue Pakete → Image neu bauen
+          path: ../mock/requirements.txt
+
+
+  collector:
+    build:
+      context: ..
+      dockerfile: cmd/collector/Dockerfile
+    container_name: collector
+    depends_on:
+      - mockserver
+      - mosquitto
+    restart: unless-stopped
+    develop:
+      watch:
+        - action: rebuild               # Go-Code geändert → neu kompilieren und Container ersetzen
+          path: ../cmd/collector
+        - action: rebuild
+          path: ../internal
+        - action: rebuild
+          path: ../go.mod
+
+
 volumes:
   mosquitto_data:
