@@ -13,7 +13,7 @@ import (
 	"github.com/fgrothaus/shopfloor-kpi/internal/opcua"
 )
 
-const endpoint = "opc.tcp://localhost:4840"
+const endpoint = "opc.tcp://mockserver:4840"
 const machine = "Presse_01"
 
 var nodes = []string{
@@ -34,7 +34,7 @@ var nodes = []string{
 func main() {
 
 	topic := flag.String("topic", "presse_01/measurement", "The topic name to/from which to publish/subscribe")
-	broker := flag.String("broker", "tcp://localhost:1883", "The broker URI. ex: tcp://10.10.1.1:1883")
+	broker := flag.String("broker", "tcp://mosquitto:1883", "The broker URI. ex: tcp://10.10.1.1:1883")
 	id := flag.String("id", "shopfloor-collector", "The ClientID (optional)")
 	qos := flag.Int("qos", 0, "The Quality of Service 0,1,2 (default 0)")
 	flag.Parse()
