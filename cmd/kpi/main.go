@@ -1,14 +1,25 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
+	"fmt"
 	"log"
 
+	config "github.com/fgrothaus/shopfloor-kpi/internal/config"
+	oee "github.com/fgrothaus/shopfloor-kpi/internal/kpi"
+	model "github.com/fgrothaus/shopfloor-kpi/internal/model"
 	mqtt_broker "github.com/fgrothaus/shopfloor-kpi/internal/mqtt"
 )
 
 // main ist die Main-Goroutine und blockiert den Prozess, wenn der messageChannel leer ist.
 func main() {
+	cfg, err := config.LoadConfig("../../configs/config.toml")
+	if err != nil {
+		log.Fatalf("Konfiguration: %v", err)
+	}
+	_ = cfg
+	fmt.Println(cfg.Kpis.Shift)
 
 	topic := flag.String("topic", "presse_01/measurement", "The topic name to/from which to publish/subscribe")
 	broker := flag.String("broker", "tcp://localhost:1883", "The broker URI. ex: tcp://10.10.1.1:1883")
@@ -24,9 +35,19 @@ func main() {
 	}
 
 	for msg := range messageChannel {
-		// Prüfen, was für Daten es sind, sprich das Feld Signal auswerten "Signal":"ns=2;s=Presse_01.ActivePower"
-		// Je nach Messwert KPI berechnen.
-		log.Printf("Received message on topic %s: %s", msg[0], msg[1])
+
+		var m model.Measurement
+		if err := json.Unmarshal([]byte(msg[1]), &m); err != nil {
+			log.Printf("ungültige Nachricht: %v", err)
+			continue
+		}
+
+		switch m.Signal {
+		case "ns=2;s=Presse_01.GoodParts", "ns=2;s=Presse_01.ScrapParts":
+			quality := oee.CalculateQuality(m)
+			log.Printf("Received message on topic %s: %s", msg[0], msg[1])
+			log.Printf("%v", quality)
+		}
 	}
 
 }
