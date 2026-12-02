@@ -9,7 +9,9 @@ import (
 
 type Config struct {
 	Kpis struct {
-		Shift time.Duration `toml:"shift"`
+		Shift_duration    time.Duration `toml:"shift_duration"`
+		Shift_break       time.Duration `toml:"shift_break"`
+		Shift_break_start time.Duration `toml:"shift_duration"`
 	} `toml:"kpi"`
 }
 

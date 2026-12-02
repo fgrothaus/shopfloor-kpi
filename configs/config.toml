@@ -1,2 +1,4 @@
 [kpis]
-shift = "20m"
+shift_duration = "20m"
+shift_break = "2m"
+shift_break_start = "10m"
