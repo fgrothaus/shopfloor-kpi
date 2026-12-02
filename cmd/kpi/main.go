@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"flag"
-	"fmt"
 	"log"
 
 	config "github.com/fgrothaus/shopfloor-kpi/internal/config"
@@ -18,8 +17,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("Konfiguration: %v", err)
 	}
-	_ = cfg
-	fmt.Println(cfg.Kpis.Shift)
+	//***TODO: Schicht (TOML) einbeziehen, sodass nach der Schicht die Quali,Verf.,Leistung,OEE wieder zurückgesetzt werden und persistiert werden (DB)
 
 	topic := flag.String("topic", "presse_01/measurement", "The topic name to/from which to publish/subscribe")
 	broker := flag.String("broker", "tcp://localhost:1883", "The broker URI. ex: tcp://10.10.1.1:1883")
@@ -44,10 +42,15 @@ func main() {
 
 		switch m.Signal {
 		case "ns=2;s=Presse_01.GoodParts", "ns=2;s=Presse_01.ScrapParts":
-			quality := oee.CalculateQuality(m)
+			//quality := oee.CalculateQuality(m)
+			//log.Printf("Received message on topic %s: %s", msg[0], msg[1])
+			//log.Printf("%v", quality)
+		case "ns=2;s=Presse_01.State":
+			availability := oee.CalculateAvailability(m, cfg)
 			log.Printf("Received message on topic %s: %s", msg[0], msg[1])
-			log.Printf("%v", quality)
+			log.Printf("%v", availability)
 		}
+
 	}
 
 }
