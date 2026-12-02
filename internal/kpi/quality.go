@@ -6,48 +6,49 @@ import (
 	model "github.com/fgrothaus/shopfloor-kpi/internal/model"
 )
 
-type initQuality struct {
-	startGoodParts  float64
-	startScrapParts float64
+type qualityState struct {
+	goodParts  float64
+	scrapParts float64
+
+	startGoodParts     float64
+	startScrapParts    float64
+	hasStartGoodParts  bool // false, bis der erste Wert kam
+	hasStartScrapParts bool
 }
 
-var goodParts float64
-var scrapParts float64
+var q qualityState
 
-var startGoodParts float64
-var startScrapParts float64
-var hasStartGoodParts bool // false, bis der erste Wert kam
-var hasStartScrapParts bool
+func CalculateQuality(measurement model.Measurement) float64 {
 
-func CalculateQuality(part model.Measurement) float64 {
+	// Berechnung der Qualität: Gutteile / Gesamtteile (Gutteile-Schlechtteile)
 
-	v, ok := part.Value.(float64)
+	v, ok := measurement.Value.(float64)
 	if !ok {
 		fmt.Printf("TypeCastError: Wert != float64\n")
 		return -1
 	}
 
-	switch part.Signal {
+	switch measurement.Signal {
 	case "ns=2;s=Presse_01.GoodParts":
-		goodParts = v
-		if !hasStartGoodParts {
-			startGoodParts = v
-			hasStartGoodParts = true
+		q.goodParts = v
+		if !q.hasStartGoodParts {
+			q.startGoodParts = v
+			q.hasStartGoodParts = true
 		}
 	case "ns=2;s=Presse_01.ScrapParts":
-		scrapParts = v
-		if !hasStartScrapParts {
-			startScrapParts = v
-			hasStartScrapParts = true
+		q.scrapParts = v
+		if !q.hasStartScrapParts {
+			q.startScrapParts = v
+			q.hasStartScrapParts = true
 		}
 	}
 
-	good := goodParts - startGoodParts
-	scrap := scrapParts - startScrapParts
+	good := q.goodParts - q.startGoodParts
+	scrap := q.scrapParts - q.startScrapParts
 
 	if good+scrap == 0 {
 		return 0
 	}
 
-	return goodParts / (goodParts + scrapParts)
+	return q.goodParts / (q.goodParts + q.scrapParts)
 }
