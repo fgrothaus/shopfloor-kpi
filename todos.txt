@@ -1,0 +1,2 @@
+-   für jede Datenvariable ein eigenes Topic anlegen und Retain setzen,
+    damit beim Start des Clients (kpi) initial sofort die Werte gemeldet werden
