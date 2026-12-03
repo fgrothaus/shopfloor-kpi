@@ -9,15 +9,14 @@ import (
 )
 
 type availabilityState struct {
-	shiftStart         time.Time
 	initialTimestamp   time.Time
 	timestampFlag      bool
 	accumulatedRuntime time.Duration
 }
 
-var a = availabilityState{shiftStart: time.Now()}
+var a availabilityState
 
-func CalculateAvailability(measurement model.Measurement, cfg *config.Config) float64 {
+func CalculateAvailability(measurement model.Measurement, cfg *config.Config, shiftStart time.Time) float64 {
 
 	// Berechnung der Verfügbarkeit: Laufzeit (state.PRODUKTION = 2) / Geplante Produktionszeit (cfg.shift - cfg.break)
 
@@ -29,7 +28,15 @@ func CalculateAvailability(measurement model.Measurement, cfg *config.Config) fl
 
 	if v == 2 {
 		if !a.timestampFlag {
-			a.initialTimestamp = measurement.Timestamp // PRODUKTION startet
+
+			// Wenn start Before shiftStart, wurde der Collector nach dem KPI-Dienst gestartet
+			start := measurement.Timestamp // Wert, den Collector als erstes schickt nach Neustart
+			if start.Before(shiftStart) {
+				// shiftStart ist der Wert, den KPI-main zum Programmstart gesetzt hat
+				start = shiftStart // Phase begann vor der Schicht -> zählt erst ab Schichtbeginn
+			}
+
+			a.initialTimestamp = start // PRODUKTION startet
 			a.timestampFlag = true
 		}
 
@@ -41,34 +48,57 @@ func CalculateAvailability(measurement model.Measurement, cfg *config.Config) fl
 		}
 	}
 
-	now := time.Now()
-
-	// Wenn mitten im State PRODUKTION die Schicht zuende ist, wird die aktuell verstrichene Zeit von dem aktuellen PRODUKTION-Block zur aktuellen Zeit addiert.
-	// Ansonsten würde die Zeit von PRODUKTION zu 100% der neuen Schicht zugeschrieben werden, was falsch ist.
-	runtime := a.accumulatedRuntime
-	if a.timestampFlag {
-		runtime += now.Sub(a.initialTimestamp) // ZÄHLER
-	}
-
-	// Es werden bei der Laufzeit immer die verstrichene Zeit betrachtet.
-	// Deswegen muss für die geplante Produktionszeit immer die verstrichene Zeit der Schicht betrachtet werden
-	// und nicht die gesamte Schichtzeit.
-	elapsed := now.Sub(a.shiftStart)              // Vergangene Zeit von jetzt - Schichtbeginn
-	breakStart := cfg.Kpis.Shift_break_start      // Nach 10 Minuten fängt die Pause an
-	breakEnd := breakStart + cfg.Kpis.Shift_break // Nach 12 Minuten ist Pause vorbei
-
-	var breakDone time.Duration // Automatischer 0 Wert durch Go-Compiler
-
-	if elapsed >= breakEnd {
-		breakDone = cfg.Kpis.Shift_break // 2 Minuten
-	} else if elapsed > breakStart {
-		breakDone = elapsed - breakStart // 0:00-1:59 Minuten
-	}
-
-	planned := elapsed - breakDone // NENNER - Pausenzeiten abziehen.
+	planned := plannedTime(time.Now(), shiftStart, cfg) // NENNER - Pausenzeiten abziehen.
 	if planned <= 0 {
 		return 0
 	}
 
-	return runtime.Seconds() / planned.Seconds()
+	return a.accumulatedRuntime.Seconds() / planned.Seconds()
+}
+
+func EndShiftAvailability(shiftEnd time.Time, cfg *config.Config, shiftStart time.Time) float64 {
+	// Läuft gerade Produktion, gehört die Zeit bis zum Schichtende noch zur alten Schicht.
+	// Die Phase läuft in der neuen Schicht weiter, beginnt dort aber beim Schichtwechsel.
+	if a.timestampFlag {
+		a.accumulatedRuntime += shiftEnd.Sub(a.initialTimestamp)
+		a.initialTimestamp = shiftEnd
+	}
+
+	planned := plannedTime(shiftEnd, shiftStart, cfg)
+
+	result := 0.0
+	if planned > 0 {
+		result = a.accumulatedRuntime.Seconds() / planned.Seconds()
+	}
+
+	a.accumulatedRuntime = 0 // neue Schicht beginnt bei 0
+
+	return result
+}
+
+func plannedTime(now time.Time, shiftStart time.Time, cfg *config.Config) time.Duration {
+	// Es wird bei der Laufzeit immer die verstrichene Zeit betrachtet.
+	// Deswegen muss für die geplante Produktionszeit immer die verstrichene Zeit der Schicht betrachtet werden
+	// und nicht die gesamte Schichtzeit.
+	elapsed := now.Sub(shiftStart)                // Vergangene Zeit von jetzt - Schichtbeginn
+	breakStart := cfg.Kpis.Shift_break_start      // Nach 10 Minuten fängt die Pause an
+	breakEnd := breakStart + cfg.Kpis.Shift_break // Nach 12 Minuten ist Pause vorbei
+
+	var breakDone time.Duration
+	if elapsed >= breakEnd {
+		breakDone = cfg.Kpis.Shift_break // Pause komplett vorbei
+	} else if elapsed > breakStart {
+		breakDone = elapsed - breakStart // mitten in der Pause
+	}
+
+	return elapsed - breakDone
+}
+
+// Für availability.go
+func currentRuntime(now time.Time) time.Duration {
+	runtime := a.accumulatedRuntime
+	if a.timestampFlag {
+		runtime += now.Sub(a.initialTimestamp)
+	}
+	return runtime
 }
