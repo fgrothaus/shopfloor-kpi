@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"log"
+	"time"
 
 	config "github.com/fgrothaus/shopfloor-kpi/internal/config"
 	oee "github.com/fgrothaus/shopfloor-kpi/internal/kpi"
@@ -17,7 +18,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("Konfiguration: %v", err)
 	}
-	//***TODO: Schicht (TOML) einbeziehen, sodass nach der Schicht die Quali,Verf.,Leistung,OEE wieder zurückgesetzt werden und persistiert werden (DB)
+
+	log.Printf("Config: %+v", cfg.Kpis)
+	if cfg.Kpis.Shift_duration <= 0 {
+		log.Fatalf("shift_duration fehlt oder ist 0 in der Config")
+	}
+
+	shiftStart := time.Now() // Markiert den zentralen Schichtstart für OEE-Berechnung
 
 	topic := flag.String("topic", "presse_01/measurement", "The topic name to/from which to publish/subscribe")
 	broker := flag.String("broker", "tcp://localhost:1883", "The broker URI. ex: tcp://10.10.1.1:1883")
@@ -32,25 +39,46 @@ func main() {
 		log.Fatalf("subscribe: %v", err)
 	}
 
-	for msg := range messageChannel {
+	shiftTimer := time.NewTimer(cfg.Kpis.Shift_duration)
 
-		var m model.Measurement
-		if err := json.Unmarshal([]byte(msg[1]), &m); err != nil {
-			log.Printf("ungültige Nachricht: %v", err)
-			continue
+	for {
+		select {
+		case msg := <-messageChannel:
+			var m model.Measurement
+			if err := json.Unmarshal([]byte(msg[1]), &m); err != nil {
+				log.Printf("ungültige Nachricht: %v", err)
+				continue
+			}
+
+			switch m.Signal {
+			case "ns=2;s=Presse_01.GoodParts", "ns=2;s=Presse_01.ScrapParts":
+				quality := oee.CalculateQuality(m)
+				// log.Printf("Received message on topic %s: %s", msg[0], msg[1])
+				// log.Printf("QUALITÄT: %v", quality)
+				_ = quality
+			case "ns=2;s=Presse_01.StrokeCounter":
+				performance := oee.CalculatePerformance(m, cfg)
+				log.Printf("Received message on topic %s: %s", msg[0], msg[1])
+				log.Printf("LEISTUNG: %v", performance)
+			case "ns=2;s=Presse_01.State":
+				// Die Verfügbarkeit wird mit jedem Statuswechsel zwischenberechnet. Sprich es wird produziert, oder nicht, deswegen ist der Wert immer genau.
+				availability := oee.CalculateAvailability(m, cfg, shiftStart)
+				// log.Printf("Received message on topic %s: %s", msg[0], msg[1])
+				// log.Printf("VERFÜGBARKEIT: %v", availability)
+				_ = availability
+			}
+		case now := <-shiftTimer.C:
+			// Nach der Schicht wird jeweils der Schlusswert berechnet
+			quality := oee.EndShiftQuality()
+			log.Printf("=== Schichtende: Qualität %.1f %% ===", quality*100)
+			performance := oee.EndShiftPerformance(now, cfg)
+			log.Printf("=== Schichtende: Leistung %.1f %% ===", performance*100)
+			availability := oee.EndShiftAvailability(now, cfg, shiftStart)
+			log.Printf("=== Schichtende: Verfügbarkeit %.1f %% ===", availability*100)
+
+			shiftStart = now                          // neue Schicht beginnt jetzt
+			shiftTimer.Reset(cfg.Kpis.Shift_duration) // Timer für die nächste Schicht
 		}
-
-		switch m.Signal {
-		case "ns=2;s=Presse_01.GoodParts", "ns=2;s=Presse_01.ScrapParts":
-			//quality := oee.CalculateQuality(m)
-			//log.Printf("Received message on topic %s: %s", msg[0], msg[1])
-			//log.Printf("%v", quality)
-		case "ns=2;s=Presse_01.State":
-			availability := oee.CalculateAvailability(m, cfg)
-			log.Printf("Received message on topic %s: %s", msg[0], msg[1])
-			log.Printf("%v", availability)
-		}
-
 	}
 
 }
