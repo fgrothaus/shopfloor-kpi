@@ -50,5 +50,19 @@ func CalculateQuality(measurement model.Measurement) float64 {
 		return 0
 	}
 
-	return q.goodParts / (q.goodParts + q.scrapParts)
+	return good / (good + scrap)
+}
+
+func EndShiftQuality() float64 {
+	good := q.goodParts - q.startGoodParts
+	scrap := q.scrapParts - q.startScrapParts
+
+	if good+scrap == 0 {
+		return 0
+	}
+
+	quality := good / (good + scrap)
+	q.startGoodParts = q.goodParts
+	q.startScrapParts = q.scrapParts
+	return quality
 }
