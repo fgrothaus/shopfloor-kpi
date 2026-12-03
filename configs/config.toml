@@ -1,4 +1,6 @@
 [kpis]
+# Schichtmodell (Schicht beginnt beim Programmstart)
 shift_duration = "20m"
 shift_break = "2m"
 shift_break_start = "10m"
+target_cycle_time = "4.2s" # Soll-Taktzeit pro Hub. Kommt normalerweise aus dem ERP o.Ä.
