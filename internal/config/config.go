@@ -9,10 +9,12 @@ import (
 
 type Config struct {
 	Kpis struct {
-		Shift_duration    time.Duration `toml:"shift_duration"`
-		Shift_break       time.Duration `toml:"shift_break"`
-		Shift_break_start time.Duration `toml:"shift_break_start"`
-		Target_cycle_time time.Duration `toml:"target_cycle_time"`
+		Shift_duration              time.Duration `toml:"shift_duration"`
+		Shift_break                 time.Duration `toml:"shift_break"`
+		Shift_break_start           time.Duration `toml:"shift_break_start"`
+		Target_cycle_time           time.Duration `toml:"target_cycle_time"`
+		Co2_emissionfactor          float64       `toml:"co2_emissionfactor"`
+		Intermediate_timer_duration time.Duration `toml:"intermediate_timer_duration"`
 	} `toml:"kpis"`
 }
 
