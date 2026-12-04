@@ -47,6 +47,20 @@ services:
         - action: rebuild
           path: ../go.mod
 
+  postgresTimescale:
+    image: timescale/timescaledb:latest-pg17
+    container_name: timescaledb
+    environment:
+      POSTGRES_USER: shopfloor
+      POSTGRES_PASSWORD: shopfloor
+      POSTGRES_DB: shopfloor
+    ports:
+      - 5432:5432
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
 
 volumes:
   mosquitto_data:
+  timescale_data:
