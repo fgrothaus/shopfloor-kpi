@@ -23,14 +23,14 @@ func PubConnect(broker *string, id *string) MQTT.Client {
 	return client
 }
 
-func Publish(client MQTT.Client, topic *string, qos *int, measurement model.Measurement) {
+func Publish(client MQTT.Client, topic string, qos *int, measurement model.Measurement) {
 
 	bytes, err := json.Marshal(measurement)
 	if err != nil {
 		log.Fatalf("Fehler beim Serialisieren der Nachricht: %v", err)
 	}
 
-	token := client.Publish(*topic, byte(*qos), false, bytes)
+	token := client.Publish(topic, byte(*qos), true, bytes)
 	token.Wait()
 	if err := token.Error(); err != nil {
 		log.Fatalf("Fehler beim Publishen: %v", err)

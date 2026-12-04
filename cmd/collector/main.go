@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 
 	"github.com/fgrothaus/shopfloor-kpi/internal/model"
 	mqtt_broker "github.com/fgrothaus/shopfloor-kpi/internal/mqtt"
@@ -33,7 +34,7 @@ var nodes = []string{
 
 func main() {
 
-	topic := flag.String("topic", "presse_01/measurement", "The topic name to/from which to publish/subscribe")
+	topic := flag.String("topic", "presse_01", "The topic name to/from which to publish/subscribe")
 	broker := flag.String("broker", "tcp://mosquitto:1883", "The broker URI. ex: tcp://10.10.1.1:1883")
 	id := flag.String("id", "shopfloor-collector", "The ClientID (optional)")
 	qos := flag.Int("qos", 0, "The Quality of Service 0,1,2 (default 0)")
@@ -59,8 +60,10 @@ func main() {
 
 	fmt.Println("Collector läuft. Beenden mit Strg+C.")
 	for m := range measurements {
-		mqtt_broker.Publish(mqttClient, topic, qos, m)
+		name := strings.TrimPrefix(m.Signal, "ns=2;s="+machine+".") // "ns=2;s=Presse_01.State" -> "State"
+		mqtt_broker.Publish(mqttClient, *topic+"/"+name, qos, m)
 		fmt.Printf("%+v\n", m)
+
 	}
 	fmt.Println("Collector beendet.")
 }
