@@ -1,12 +1,17 @@
 [kpis]
 # Schichtmodell (Schicht beginnt beim Programmstart)
-shift_duration = "20m" #2m
-shift_break = "2m" #10s
-shift_break_start = "10m" #1m
+shift_duration = "20m" #2m 20m
+shift_break = "2m" #10s 2m
+shift_break_start = "10m" #1m 10m
 target_cycle_time = "4.2s" # Soll-Taktzeit pro Hub. Kommt normalerweise aus dem ERP o.Ä.
+
+machine = "Presse_01"
 
 # CO2
 co2_emissionfactor = 0.344
 
 # Timer
 intermediate_timer_duration = "1m" # Timer für Zwischenrechnung der KPIs
+
+[database]
+url = "postgres://shopfloor:shopfloor@postgresTimescale:5432/shopfloor"
