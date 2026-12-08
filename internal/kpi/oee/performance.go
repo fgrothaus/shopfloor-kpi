@@ -8,6 +8,12 @@ import (
 	"github.com/fgrothaus/shopfloor-kpi/internal/model"
 )
 
+type PerformanceResponse struct {
+	ActualStrokes float64
+	TargetStrokes float64
+	Performance   float64
+}
+
 type performanceState struct {
 	strokeStart     float64
 	strokeStartFlag bool
@@ -30,6 +36,10 @@ func CalculatePerformance(measurement model.Measurement, cfg *config.Config) flo
 		p.strokeStartFlag = true
 	}
 
+	if v < p.strokeCurrent {
+		p.strokeStart -= p.strokeCurrent
+	}
+
 	p.strokeCurrent = v
 
 	actualStrokes := v - p.strokeStart
@@ -44,7 +54,7 @@ func CalculatePerformance(measurement model.Measurement, cfg *config.Config) flo
 	return actualStrokes / targetStrokes
 }
 
-func EndShiftPerformance(shiftEnd time.Time, cfg *config.Config) float64 {
+func EndShiftPerformance(shiftEnd time.Time, cfg *config.Config) PerformanceResponse {
 	actualStrokes := p.strokeCurrent - p.strokeStart
 
 	runtime := currentRuntime(shiftEnd)
@@ -56,7 +66,12 @@ func EndShiftPerformance(shiftEnd time.Time, cfg *config.Config) float64 {
 	}
 
 	p.strokeStart = p.strokeCurrent // neue Schicht beginnt beim aktuellen Zählerstand
-	return performance
+
+	return PerformanceResponse{
+		ActualStrokes: actualStrokes,
+		TargetStrokes: targetStrokes,
+		Performance:   performance,
+	}
 }
 
 func CurrentPerformance(now time.Time, cfg *config.Config) float64 {

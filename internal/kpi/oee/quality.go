@@ -6,6 +6,12 @@ import (
 	model "github.com/fgrothaus/shopfloor-kpi/internal/model"
 )
 
+type QualityResult struct {
+	GoodParts  float64
+	ScrapParts float64
+	Quality    float64
+}
+
 type qualityState struct {
 	goodParts  float64
 	scrapParts float64
@@ -30,17 +36,30 @@ func CalculateQuality(measurement model.Measurement) float64 {
 
 	switch measurement.Signal {
 	case "ns=2;s=Presse_01.GoodParts":
-		q.goodParts = v
+
 		if !q.hasStartGoodParts {
 			q.startGoodParts = v
 			q.hasStartGoodParts = true
 		}
+
+		if v < q.goodParts {
+			q.startGoodParts -= q.goodParts // Zähler zurückgesetzt
+		}
+
+		q.goodParts = v
+
 	case "ns=2;s=Presse_01.ScrapParts":
-		q.scrapParts = v
+
 		if !q.hasStartScrapParts {
 			q.startScrapParts = v
 			q.hasStartScrapParts = true
 		}
+
+		if v < q.scrapParts {
+			q.startScrapParts -= q.scrapParts // Zähler zurückgesetzt
+		}
+		q.scrapParts = v
+
 	}
 
 	good := q.goodParts - q.startGoodParts
@@ -53,18 +72,23 @@ func CalculateQuality(measurement model.Measurement) float64 {
 	return good / (good + scrap)
 }
 
-func EndShiftQuality() float64 {
+func EndShiftQuality() QualityResult {
 	good := q.goodParts - q.startGoodParts
 	scrap := q.scrapParts - q.startScrapParts
 
-	if good+scrap == 0 {
-		return 0
+	quality := 0.0
+	if good+scrap > 0 {
+		quality = good / (good + scrap)
 	}
 
-	quality := good / (good + scrap)
 	q.startGoodParts = q.goodParts
 	q.startScrapParts = q.scrapParts
-	return quality
+
+	return QualityResult{
+		GoodParts:  good,
+		ScrapParts: scrap,
+		Quality:    quality,
+	}
 }
 
 func CurrentQuality() float64 {
@@ -73,5 +97,6 @@ func CurrentQuality() float64 {
 	if good+scrap == 0 {
 		return 0
 	}
+
 	return good / (good + scrap)
 }

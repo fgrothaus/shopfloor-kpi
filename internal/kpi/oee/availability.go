@@ -8,6 +8,12 @@ import (
 	"github.com/fgrothaus/shopfloor-kpi/internal/model"
 )
 
+type AvailabilityResponse struct {
+	Runtime      time.Duration
+	Plantime     time.Duration
+	Availability float64
+}
+
 type availabilityState struct {
 	initialTimestamp   time.Time
 	timestampFlag      bool
@@ -56,7 +62,7 @@ func CalculateAvailability(measurement model.Measurement, cfg *config.Config, sh
 	return a.accumulatedRuntime.Seconds() / planned.Seconds()
 }
 
-func EndShiftAvailability(shiftEnd time.Time, cfg *config.Config, shiftStart time.Time) float64 {
+func EndShiftAvailability(shiftEnd time.Time, cfg *config.Config, shiftStart time.Time) AvailabilityResponse {
 	// Läuft gerade Produktion, gehört die Zeit bis zum Schichtende noch zur alten Schicht.
 	// Die Phase läuft in der neuen Schicht weiter, beginnt dort aber beim Schichtwechsel.
 	if a.timestampFlag {
@@ -64,16 +70,21 @@ func EndShiftAvailability(shiftEnd time.Time, cfg *config.Config, shiftStart tim
 		a.initialTimestamp = shiftEnd
 	}
 
+	runtime := a.accumulatedRuntime
 	planned := plannedTime(shiftEnd, shiftStart, cfg)
 
 	result := 0.0
 	if planned > 0 {
-		result = a.accumulatedRuntime.Seconds() / planned.Seconds()
+		result = runtime.Seconds() / planned.Seconds()
 	}
 
 	a.accumulatedRuntime = 0 // neue Schicht beginnt bei 0
 
-	return result
+	return AvailabilityResponse{
+		Runtime:      runtime,
+		Plantime:     planned,
+		Availability: result,
+	}
 }
 
 func plannedTime(now time.Time, shiftStart time.Time, cfg *config.Config) time.Duration {

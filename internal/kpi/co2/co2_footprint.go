@@ -7,6 +7,12 @@ import (
 	"github.com/fgrothaus/shopfloor-kpi/internal/model"
 )
 
+type Co2Result struct {
+	EnergyKWh float64
+	Co2Kg     float64
+	Factor    float64
+}
+
 type co2State struct {
 	startCo2Measurement     float64
 	startCo2MeasurementFlag bool
@@ -29,14 +35,24 @@ func Co2Footprint(measurement model.Measurement, cfg *config.Config) {
 		initShiftMeasurement.startCo2MeasurementFlag = true
 	}
 
+	if value < initShiftMeasurement.currentCo2Measurement {
+		initShiftMeasurement.startCo2Measurement -= initShiftMeasurement.currentCo2Measurement
+	}
+
 	initShiftMeasurement.currentCo2Measurement = value
 }
 
-func EndCo2Footprint(cfg *config.Config) float64 {
+func EndCo2Footprint(cfg *config.Config) Co2Result {
 
 	energy := initShiftMeasurement.currentCo2Measurement - initShiftMeasurement.startCo2Measurement
+	co2_kg := energy * cfg.Kpis.Co2_emissionfactor
+
 	initShiftMeasurement.startCo2Measurement = initShiftMeasurement.currentCo2Measurement
 
-	return energy * cfg.Kpis.Co2_emissionfactor
+	return Co2Result{
+		EnergyKWh: energy,
+		Co2Kg:     co2_kg,
+		Factor:    cfg.Kpis.Co2_emissionfactor,
+	}
 
 }
