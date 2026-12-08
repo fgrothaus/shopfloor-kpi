@@ -1,3 +1,0 @@
--   Speichern: eine Zeile pro Schicht mit Mengen und Prozentwerten, danach Grafana
--   Docker-Compose abschließen
--   Depends on wartet in Compose nur auf Container-Start, nicht darauf, das auch App gestartet ist => Abhängige Services müssen aufeinander warten
